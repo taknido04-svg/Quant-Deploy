@@ -67,7 +67,58 @@ export function AgentProvider({ children }) {
   const [positions,      setPositions]      = useState([]);
   const [orders,         setOrders]         = useState([]);
   const [agentStartTime, setAgentStartTime] = useState(null);
-  const [memoryRecall,   setMemoryRecall]   = useState([]);
+  const [memoryRecall,        setMemoryRecall]        = useState([]);
+
+  // ── Dynamic Portfolio Manager state ──────────────────────────────────────
+  const [portfolioSlots,      setPortfolioSlots]      = useState(() => {
+    try { return JSON.parse(localStorage.getItem('fxq_portfolio_slots') || '[]'); } catch { return []; }
+  });
+  const [scanResults,         setScanResults]         = useState([]);
+  const [scannerStatus,       setScannerStatus]       = useState({ isScanning: false, lastScanTime: null, totalScanned: 0, nextScanIn: 0 });
+  const [portfolioChangelog,  setPortfolioChangelog]  = useState([]);
+  const [scanTrigger,         setScanTrigger]         = useState(0);
+
+  const pushPortfolioChanges = useCallback((entries) => {
+    if (!entries?.length) return;
+    setPortfolioChangelog(prev => [...prev.slice(-100), ...entries]);
+  }, []);
+
+  const manualAddSlot = useCallback((symbol) => {
+    setPortfolioSlots(prev => {
+      if (prev.length >= 10) return prev;
+      if (prev.some(s => s.symbol === symbol)) return prev;
+      const next = [...prev, {
+        symbol, score: 50, pctChange: 0, regime: 'UNKNOWN', manual: true,
+        addedAt: Date.now(), slot: prev.length + 1, active: true,
+      }];
+      try { localStorage.setItem('fxq_portfolio_slots', JSON.stringify(next)); } catch {}
+      return next;
+    });
+    setPortfolioChangelog(prev => [...prev.slice(-100), {
+      type: 'ADDED', symbol, score: 50, reason: 'manual_override', ts: Date.now(),
+    }]);
+  }, []);
+
+  const manualRemoveSlot = useCallback((symbol) => {
+    setPortfolioSlots(prev => {
+      const next = prev.filter(s => s.symbol !== symbol);
+      try { localStorage.setItem('fxq_portfolio_slots', JSON.stringify(next)); } catch {}
+      return next;
+    });
+    setPortfolioChangelog(prev => [...prev.slice(-100), {
+      type: 'REMOVED', symbol, score: 0, reason: 'manual_remove', ts: Date.now(),
+    }]);
+  }, []);
+
+  const triggerImmediateScan = useCallback(() => {
+    setScanTrigger(n => n + 1);
+  }, []);
+
+  // Persist portfolio slots whenever they change
+  const persistSlots = useCallback((slots) => {
+    setPortfolioSlots(slots);
+    try { localStorage.setItem('fxq_portfolio_slots', JSON.stringify(slots)); } catch {}
+  }, []);
 
   const [tradeReturns,   setTradeReturns]   = useState(() => {
     try { return JSON.parse(localStorage.getItem('fxq_trade_returns') || '[]'); } catch { return []; }
@@ -152,6 +203,10 @@ export function AgentProvider({ children }) {
       tradeReturns, pushTradeReturn,
       tradeHistory, setTradeHistory, pushTradeRecord,
       memoryRecall, setMemoryRecall,
+      portfolioSlots, setScanResults, setScannerStatus, persistSlots,
+      scanResults, scannerStatus, portfolioChangelog,
+      pushPortfolioChanges, manualAddSlot, manualRemoveSlot,
+      triggerImmediateScan, scanTrigger,
       strategyId, setStrategyId,
       strategy,
       watchlist, setWatchlist,

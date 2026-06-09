@@ -11,6 +11,7 @@ import ForceGraphPanel from '@/components/dashboard/ForceGraphPanel';
 import RobustnessMatrix from '@/components/dashboard/RobustnessMatrix';
 import MonteCarloPanel from '@/components/dashboard/MonteCarloPanel';
 import MemoryPanel from '@/components/dashboard/MemoryPanel';
+import PortfolioScannerPanel from '@/components/dashboard/PortfolioScannerPanel';
 import TickerBar from '@/components/dashboard/TickerBar';
 
 export default function Dashboard() {
@@ -51,10 +52,13 @@ export default function Dashboard() {
           <MonteCarloPanel />
         </div>
 
-        {/* SECTION 7: MemPalace self-learn memory */}
+        {/* SECTION 7: Dynamic Portfolio Manager */}
+        <PortfolioScannerPanel />
+
+        {/* SECTION 8: MemPalace self-learn memory */}
         <MemoryPanel />
 
-        {/* SECTION 8: Live scrolling ticker — BTC ETH SOL XRP DOGE */}
+        {/* SECTION 9: Live scrolling ticker — BTC ETH SOL XRP DOGE */}
         <TickerBar />
       </div>
     </AgentProvider>

@@ -10,6 +10,7 @@ import {
   checkKeysServer, isCryptoSymbol, sleep,
 } from '@/lib/alpacaApi';
 import { storeTrade, recallSimilar } from '@/lib/TradingMemory';
+import { scoreSymbol, autoAddRemove, SCANNER_UNIVERSE } from '@/lib/PortfolioManager';
 
 const STATUS_LABELS = {
   idle: 'IDLE', starting: 'STARTING...', running: 'LIVE TRADING', stopping: 'STOPPING...', error: 'ERROR',
@@ -169,13 +170,15 @@ export default function AgentControlPanel() {
   const [showStrategy, setShowStrategy] = useState(false);
   const [serverKeys,   setServerKeys]  = useState(false);
 
-  const runRef       = useRef(false);
-  const logRef       = useRef(null);
-  const uptimeRef    = useRef(null);
-  const ordersRef    = useRef(null);
-  const tradeHist    = useRef([]);
-  const consecLoss   = useRef(0);
-  const lastScanRef  = useRef(null);
+  const runRef           = useRef(false);
+  const logRef           = useRef(null);
+  const uptimeRef        = useRef(null);
+  const ordersRef        = useRef(null);
+  const tradeHist        = useRef([]);
+  const consecLoss       = useRef(0);
+  const lastScanRef      = useRef(null);
+  const lastPortScan     = useRef(0);   // cycle count of last portfolio scan
+  const portScanningRef  = useRef(false);
 
   // Check server key status on mount
   useEffect(() => {
@@ -218,6 +221,68 @@ export default function AgentControlPanel() {
     const equity  = parseFloat(agent.account?.equity || 100000);
     if (equity > 0) agent.pushTradeReturn(lastPnl / equity);
   }, [agent]);
+
+  // ── PORTFOLIO SCANNER (runs every 30 cycles ≈ 15 min) ────────────────────
+
+  const runPortfolioScan = useCallback(async () => {
+    if (portScanningRef.current) return;
+    portScanningRef.current = true;
+
+    pushLog(`Portfolio scanner: scanning ${SCANNER_UNIVERSE.length} symbols...`, 'sys');
+    agent.setScannerStatus({ isScanning: true, lastScanTime: null, totalScanned: 0, nextScanIn: 0 });
+
+    const scored = [];
+    for (const sym of SCANNER_UNIVERSE) {
+      if (!runRef.current && portScanningRef.current) {
+        // If agent stopped mid-scan, still finish the scan
+      }
+      try {
+        const scan   = await scanSymbol(sym);
+        const score  = scoreSymbol(scan);
+        scored.push({ symbol: sym, scan, score });
+      } catch {}
+    }
+
+    // Sort by score descending
+    scored.sort((a, b) => b.score - a.score);
+
+    // Auto add / remove from portfolio slots
+    const { newPortfolio, changelog } = autoAddRemove(agent.portfolioSlots, scored);
+
+    // Update watchlist to top portfolio symbols so agent trades them
+    const portfolioSymbols = newPortfolio.map(s => s.symbol);
+    if (portfolioSymbols.length > 0) {
+      agent.setWatchlist(portfolioSymbols);
+    }
+
+    agent.persistSlots(newPortfolio);
+    agent.setScanResults(scored.slice(0, 25));
+    agent.pushPortfolioChanges(changelog);
+    agent.setScannerStatus({
+      isScanning:   false,
+      lastScanTime: Date.now(),
+      totalScanned: scored.length,
+      nextScanIn:   30 * 30,  // approx seconds until next scan (30 cycles × ~30s each)
+    });
+
+    const addedSyms   = changelog.filter(c => c.type === 'ADDED').map(c => c.symbol).join(', ');
+    const removedSyms = changelog.filter(c => c.type === 'REMOVED').map(c => c.symbol).join(', ');
+    pushLog(
+      `Portfolio scan complete: ${scored.length} symbols · Top: ${scored[0]?.symbol ?? '—'} (${scored[0]?.score ?? 0}) · Added: [${addedSyms || '—'}] · Removed: [${removedSyms || '—'}]`,
+      'ok',
+    );
+
+    portScanningRef.current = false;
+  }, [agent, pushLog]);
+
+  // Trigger portfolio scan on scanTrigger change (manual "Scan Now" button)
+  const prevScanTrigger = useRef(0);
+  useEffect(() => {
+    if (agent.scanTrigger > 0 && agent.scanTrigger !== prevScanTrigger.current) {
+      prevScanTrigger.current = agent.scanTrigger;
+      runPortfolioScan();
+    }
+  }, [agent.scanTrigger, runPortfolioScan]);
 
   // ── AGENT LOOP ────────────────────────────────────────────────────────────
 
@@ -269,6 +334,13 @@ export default function AgentControlPanel() {
     while (runRef.current) {
       cycleNum++;
       agent.setCycleCount(cycleNum);
+
+      // ── PORTFOLIO SCANNER: fire on first cycle and every 30 cycles after ──
+      const SCAN_EVERY = 30;
+      if (lastPortScan.current === 0 || (cycleNum - lastPortScan.current) >= SCAN_EVERY) {
+        lastPortScan.current = cycleNum;
+        runPortfolioScan(); // fire-and-forget — runs in parallel with agent loop
+      }
 
       // ── PHASE 0: SCAN ───────────────────────────────────────────────────
       agent.setPhase(0);

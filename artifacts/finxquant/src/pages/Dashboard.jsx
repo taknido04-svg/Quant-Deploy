@@ -2,6 +2,8 @@ import React from 'react';
 import { AgentProvider } from '@/lib/AgentContext';
 import AgentHeader from '@/components/dashboard/AgentHeader';
 import PnLBlock from '@/components/dashboard/PnLBlock';
+import BiggestWinPanel from '@/components/dashboard/BiggestWinPanel';
+import LivePnLChart from '@/components/dashboard/LivePnLChart';
 import AgentControlPanel from '@/components/dashboard/AgentControlPanel';
 import ExecutionCycle from '@/components/dashboard/ExecutionCycle';
 import ForceGraphPanel from '@/components/dashboard/ForceGraphPanel';
@@ -18,7 +20,11 @@ export default function Dashboard() {
         {/* SECTION 2: Portfolio equity + BTC chart + order book */}
         <PnLBlock />
 
-        {/* SECTION 2b: Agent control panel — START/STOP + real trading loop */}
+        {/* SECTION 2b: Biggest Win stats + Live P&L chart */}
+        <BiggestWinPanel />
+        <LivePnLChart />
+
+        {/* SECTION 2c: Agent control panel — START/STOP + real trading loop */}
         <AgentControlPanel />
 
         {/* SECTION 3: Execution cycle — synced to agent phase */}

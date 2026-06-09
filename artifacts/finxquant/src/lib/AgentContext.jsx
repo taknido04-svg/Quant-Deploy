@@ -66,6 +66,7 @@ export function AgentProvider({ children }) {
   const [orders,         setOrders]         = useState([]);
   const [agentStartTime, setAgentStartTime] = useState(null);
   const [tradeReturns,   setTradeReturns]   = useState([]);
+  const [tradeHistory,   setTradeHistory]   = useState([]);
 
   // Strategy + watchlist — load from localStorage
   const savedConfig = loadStrategyConfig();
@@ -111,6 +112,10 @@ export function AgentProvider({ children }) {
     setTradeReturns(prev => [...prev.slice(-500), returnPct]);
   }, []);
 
+  const pushTradeRecord = useCallback((record) => {
+    setTradeHistory(prev => [...prev.slice(-500), { ...record, ts: record.ts ?? Date.now() }]);
+  }, []);
+
   const strategy = STRATEGIES[strategyId] || STRATEGIES.CRYPTO;
 
   return (
@@ -129,6 +134,7 @@ export function AgentProvider({ children }) {
       orders, setOrders,
       agentStartTime, setAgentStartTime,
       tradeReturns, pushTradeReturn,
+      tradeHistory, setTradeHistory, pushTradeRecord,
       strategyId, setStrategyId,
       strategy,
       watchlist, setWatchlist,

@@ -502,6 +502,7 @@ export default function AgentControlPanel() {
 
           if (hitTP || hitSL) {
             const isWin = hitTP;
+            const holdMs = Date.now() - fillStart;
             pushLog(
               `${hitTP ? '✅ TAKE PROFIT' : '⛔ STOP LOSS'}: ${best.symbol.replace('/USD', '')} · P&L ${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)} (${(pnlPct * 100).toFixed(2)}%)`,
               isWin ? 'ok' : 'warn',
@@ -510,6 +511,12 @@ export default function AgentControlPanel() {
             if (!isWin) consecLoss.current++; else consecLoss.current = 0;
             agent.setSessionPnl(p => +(p + pnl).toFixed(2));
             agent.pushTradeReturn(pnlPct);
+            agent.pushTradeRecord({
+              symbol: best.symbol, side: best.side, tf: '5M',
+              entryPx: fillPrice, exitPx: currentPrice, qty,
+              pnl, pnlPct, holdMs, isWin, ts: Date.now(),
+              regime: best.regime, dotScore: best.dotScore,
+            });
             computeStats();
             agent.pushSignal({
               ...best,
@@ -547,10 +554,18 @@ export default function AgentControlPanel() {
           `Time exit (10m): ${best.symbol.replace('/USD', '')} · P&L ${exitPnl >= 0 ? '+' : ''}$${exitPnl.toFixed(2)}`,
           exitPnl >= 0 ? 'ok' : 'warn',
         );
+        const holdMs = Date.now() - fillStart;
         tradeHist.current.push(exitPnl);
         if (exitPnl < 0) consecLoss.current++; else consecLoss.current = 0;
         agent.setSessionPnl(p => +(p + exitPnl).toFixed(2));
         agent.pushTradeReturn(exitPnlPct);
+        agent.pushTradeRecord({
+          symbol: best.symbol, side: best.side, tf: '5M',
+          entryPx: fillPrice, exitPx: null, qty,
+          pnl: exitPnl, pnlPct: exitPnlPct, holdMs,
+          isWin: exitPnl > 0, ts: Date.now(),
+          regime: best.regime, dotScore: best.dotScore,
+        });
         computeStats();
         if (brokerOk) { try { await closePosition(best.symbol); } catch {} }
       }
@@ -582,6 +597,7 @@ export default function AgentControlPanel() {
     agent.setSessionPnl(0);
     agent.setTradeCount(0);
     agent.setStreak(0);
+    agent.setTradeHistory([]);
     agent.setAgentStartTime(Date.now());
 
     uptimeRef.current = setInterval(() => setUptime(u => u + 1), 1000);

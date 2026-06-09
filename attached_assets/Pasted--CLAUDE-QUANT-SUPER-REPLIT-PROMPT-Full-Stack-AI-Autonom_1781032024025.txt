@@ -1,0 +1,889 @@
+# 🧠 CLAUDE × QUANT — SUPER REPLIT PROMPT
+### Full-Stack AI Autonomous Trading System
+**Version 2.0 | Markov · Kelly · Self-Learn · MemPalace · Monte Carlo · Alpaca**
+
+---
+
+## ═══════════════════════════════════════
+## PASTE THIS ENTIRE PROMPT INTO REPLIT AI
+## ═══════════════════════════════════════
+
+---
+
+```
+You are building CLAUDE × QUANT v2.0 — a full-stack autonomous AI crypto/stock trading 
+system with a terminal-style dark dashboard. This is a Python + FastAPI backend with a 
+React/Next.js frontend styled like the trading terminal in the screenshot (dark green-on-black 
+HUD aesthetic, matrix-style live data).
+
+════════════════════════════════════════════
+TECH STACK
+════════════════════════════════════════════
+
+Backend:
+- Python 3.11+
+- FastAPI + WebSocket (live data streaming)
+- alpaca-py (official Alpaca SDK) for paper/live trading
+- mempalace (AI memory system for self-learning storage)
+- pandas, numpy, scipy for data
+- statsmodels (ARIMA, GARCH, time series)
+- arch (ARCH/GARCH volatility modeling)
+- pmdarima (auto-ARIMA)
+- tsfresh (automatic feature extraction from time series)
+- pymc (Bayesian inference / probabilistic modeling)
+- vectorbt (backtesting engine, parallel Monte Carlo)
+- quantstats (portfolio analytics, Sharpe, Sortino, etc.)
+- yfinance (market data)
+- ccxt (crypto exchange connectivity)
+- ta-lib / ta (technical indicators: RSI, MACD, Bollinger, EMA, ATR)
+- Kelly Criterion (kelly-criterion library)
+- scikit-learn (ML models)
+- asyncio + concurrent.futures (parallel simulations)
+- SQLite via mempalace (local-first persistent memory)
+- ChromaDB (vector store for self-learn semantic search)
+
+Frontend:
+- React + Next.js (App Router)
+- Tailwind CSS (dark theme, monospace fonts)
+- Recharts (live bar charts, line charts)
+- WebSocket client (real-time dashboard updates)
+- Framer Motion (smooth data transitions)
+
+════════════════════════════════════════════
+DASHBOARD LAYOUT (match the screenshot aesthetic)
+════════════════════════════════════════════
+
+Build a terminal-style HUD dashboard with these exact panels:
+
+┌─────────────────────────────────────────────────────────┐
+│ CLAUDE × QUANT   MARKOV · KELLY · SELF-LEARN     [LIVE] │
+├─────────────────────────────────────────────────────────┤
+│ ACCOUNT STATS                                            │
+│ Total PnL: $XXX,XXX  | Win Rate: XX.X% | Trades: XX,XXX│
+│ All-Time Return: +X,XXX% | Avg R/R: X.XX | LIQ RISK    │
+├────────────────────┬────────────────────────────────────┤
+│ BIGGEST WIN PANEL  │  LIVE PRICE CHART (candlestick)    │
+│ ×NNN multiplier    │  (recharts, real-time WebSocket)   │
+│ Entry: $XX         │                                     │
+│ Sharpe / APY       │                                     │
+│ Best Day / Wins 7D │                                     │
+├────────────────────┴────────────────────────────────────┤
+│ EXECUTION CYCLE: Scan → Detect → Validate → Size → Fill │
+├─────────────────────────────────────────────────────────┤
+│ MIROFISH FORCE GRAPH (D3.js network of signals/nodes)   │
+│ NEAR-R SNIPE indicator + convergence score              │
+├─────────────────────────────────────────────────────────┤
+│ ROBUSTNESS MATRIX (7 assets × 6 timeframes, color-coded)│
+│ HORIZON score + PERF/RISK/STAT meters                   │
+├─────────────────────────────────────────────────────────┤
+│ MONTE CARLO SIGNIFICANCE (histogram + P-value + 5th %ile│
+├─────────────────────────────────────────────────────────┤
+│ LIVE TICKER BAR: BTC ETH SOL XRP DOGE (bottom scroll)  │
+└─────────────────────────────────────────────────────────┘
+
+BIGGEST WIN STATS PANEL must show:
+- Multiplier (×120 style)
+- Entry price
+- Result/PnL
+- MKT + Alpha source (e.g. BTC:5M)
+- Sharpe ratio for that trade
+- APY equivalent
+- Hold time (e.g. "4M 12S")
+- Date
+- Wins last 7 days
+- Best day ever
+- Win rate
+
+LIVE BAR CHART:
+- Real-time WebSocket updating bar chart (recharts BarChart)
+- Shows PnL by trade or by hour
+- Color: green for positive bars, red for negative
+- Animate on each new bar arrival
+- Include 24h cumulative line overlay
+
+════════════════════════════════════════════
+CORE TRADING ENGINE
+════════════════════════════════════════════
+
+1. ALPACA INTEGRATION (use alpaca-py official SDK correctly):
+
+```python
+# requirements.txt must include: alpaca-py>=0.38.0
+
+from alpaca.trading.client import TradingClient
+from alpaca.trading.requests import MarketOrderRequest, LimitOrderRequest
+from alpaca.trading.enums import OrderSide, TimeInForce, OrderType
+from alpaca.data.historical import StockHistoricalDataClient, CryptoHistoricalDataClient
+from alpaca.data.requests import StockBarsRequest, CryptoBarsRequest
+from alpaca.data.timeframe import TimeFrame
+from alpaca.data.live import StockDataStream, CryptoDataStream
+
+# Config (from environment variables):
+ALPACA_API_KEY = os.getenv("ALPACA_API_KEY")
+ALPACA_SECRET_KEY = os.getenv("ALPACA_SECRET_KEY")
+PAPER = os.getenv("ALPACA_PAPER", "true").lower() == "true"
+
+trading_client = TradingClient(
+    api_key=ALPACA_API_KEY,
+    secret_key=ALPACA_SECRET_KEY,
+    paper=PAPER
+)
+
+# Correct way to place a market order:
+order_data = MarketOrderRequest(
+    symbol="BTC/USD",
+    qty=0.01,
+    side=OrderSide.BUY,
+    time_in_force=TimeInForce.GTC
+)
+order = trading_client.submit_order(order_data)
+
+# Correct way to fetch historical crypto bars:
+crypto_client = CryptoHistoricalDataClient()
+request_params = CryptoBarsRequest(
+    symbol_or_symbols=["BTC/USD", "ETH/USD"],
+    timeframe=TimeFrame.Minute,
+    start="2024-01-01"
+)
+bars = crypto_client.get_crypto_bars(request_params)
+df = bars.df
+
+# Live streaming:
+crypto_stream = CryptoDataStream(ALPACA_API_KEY, ALPACA_SECRET_KEY)
+
+async def handle_bar(bar):
+    # process live bar data
+    pass
+
+crypto_stream.subscribe_bars(handle_bar, "BTC/USD")
+crypto_stream.run()
+```
+
+2. STRATEGY SETTINGS (correct configuration):
+
+```python
+STRATEGY_CONFIG = {
+    # Assets to trade
+    "assets": ["BTC/USD", "ETH/USD", "SOL/USD", "BNB/USD", "XRP/USD"],
+    
+    # Timeframes for robustness matrix
+    "timeframes": ["1Min", "5Min", "15Min", "30Min", "1Hour", "1Day"],
+    
+    # Kelly Criterion sizing
+    "kelly_fraction": 0.25,  # Quarter-Kelly for safety
+    "max_position_pct": 0.10,  # Max 10% of portfolio per trade
+    "max_drawdown_stop": 0.15,  # Stop trading if DD > 15%
+    
+    # Signal thresholds
+    "signal_convergence_threshold": 0.75,  # MiroFish: 75%+ for trade
+    "min_sharpe_entry": 1.5,
+    "min_win_rate_history": 0.50,
+    
+    # Markov chain
+    "markov_states": 5,  # bull/bear/sideways/volatile/breakout
+    "markov_lookback": 100,  # bars
+    
+    # Risk
+    "risk_per_trade": 0.01,  # 1% portfolio risk per trade
+    "liq_risk_max": 5,  # out of 10
+    
+    # Monte Carlo
+    "mc_simulations": 10000,
+    "mc_significance_threshold": 0.05,
+    
+    # Self-learn
+    "retrain_every_n_trades": 50,
+    "memory_wing": "trading_agent",  # MemPalace wing name
+}
+```
+
+3. MARKOV CHAIN ENGINE:
+
+```python
+import numpy as np
+from scipy import stats
+
+class MarkovEngine:
+    """
+    Predicts next price state using Markov chains.
+    States: 0=STRONG_BEAR, 1=BEAR, 2=SIDEWAYS, 3=BULL, 4=STRONG_BULL
+    """
+    def __init__(self, n_states=5, lookback=100):
+        self.n_states = n_states
+        self.lookback = lookback
+        self.transition_matrix = np.ones((n_states, n_states)) / n_states
+        
+    def classify_state(self, returns_series):
+        r = returns_series.iloc[-1]
+        vol = returns_series.std()
+        if r < -2*vol: return 0
+        elif r < -0.5*vol: return 1
+        elif r < 0.5*vol: return 2
+        elif r < 2*vol: return 3
+        else: return 4
+    
+    def fit(self, returns_series):
+        states = [self.classify_state(returns_series[:i]) 
+                  for i in range(2, len(returns_series))]
+        counts = np.zeros((self.n_states, self.n_states))
+        for i in range(len(states)-1):
+            counts[states[i]][states[i+1]] += 1
+        row_sums = counts.sum(axis=1, keepdims=True)
+        row_sums[row_sums == 0] = 1
+        self.transition_matrix = counts / row_sums
+        
+    def predict_next(self, current_state):
+        probs = self.transition_matrix[current_state]
+        return {
+            "bull_prob": probs[3] + probs[4],
+            "bear_prob": probs[0] + probs[1],
+            "sideways_prob": probs[2],
+            "next_state": np.argmax(probs),
+            "convergence": float(np.max(probs))
+        }
+```
+
+4. KELLY CRITERION POSITION SIZING:
+
+```python
+def kelly_position_size(win_rate, avg_win, avg_loss, portfolio_value, fraction=0.25):
+    """
+    Kelly Criterion with fractional safety.
+    fraction=0.25 = Quarter Kelly (recommended for live trading)
+    """
+    if avg_loss == 0:
+        return 0
+    b = avg_win / avg_loss  # odds ratio
+    p = win_rate
+    q = 1 - win_rate
+    kelly_pct = (b * p - q) / b
+    safe_kelly = max(0, kelly_pct * fraction)
+    dollar_size = portfolio_value * safe_kelly
+    return dollar_size
+```
+
+5. TIME SERIES ANALYSIS (from awesome-quant stack):
+
+```python
+# Install: arch, statsmodels, pmdarima, tsfresh
+
+from arch import arch_model
+from statsmodels.tsa.arima.model import ARIMA
+from pmdarima import auto_arima
+from tsfresh import extract_features
+import statsmodels.api as sm
+
+class TimeSeriesAnalyzer:
+    """
+    Multi-model time series analysis engine.
+    Uses: ARIMA, GARCH, ARCH, Bayesian, feature extraction
+    """
+    
+    def fit_garch(self, returns):
+        """GARCH(1,1) for volatility forecasting"""
+        model = arch_model(returns * 100, vol='Garch', p=1, q=1)
+        result = model.fit(disp='off')
+        forecast = result.forecast(horizon=5)
+        return {
+            "vol_forecast": float(forecast.variance.values[-1, 0] ** 0.5),
+            "params": result.params.to_dict()
+        }
+    
+    def fit_auto_arima(self, prices):
+        """Auto-ARIMA for price prediction"""
+        model = auto_arima(prices, seasonal=False, suppress_warnings=True)
+        forecast = model.predict(n_periods=5)
+        return forecast
+    
+    def extract_ts_features(self, df):
+        """tsfresh: auto-extract 700+ features from time series"""
+        features = extract_features(
+            df, column_id="id", column_sort="time", column_value="close"
+        )
+        return features
+    
+    def compute_hurst(self, series):
+        """Hurst exponent: >0.5 = trending, <0.5 = mean-reverting"""
+        lags = range(2, 20)
+        tau = [np.std(np.subtract(series[lag:], series[:-lag])) for lag in lags]
+        poly = np.polyfit(np.log(lags), np.log(tau), 1)
+        return poly[0]
+```
+
+════════════════════════════════════════════
+MEMPALACE SELF-LEARN STORAGE SYSTEM
+════════════════════════════════════════════
+
+Install: pip install mempalace
+
+```python
+import asyncio
+from mempalace import Palace
+import json
+from datetime import datetime
+
+class TradingMemory:
+    """
+    Uses MemPalace for persistent self-learning storage.
+    - Stores every trade result verbatim
+    - Semantic search to find similar past setups
+    - Runs 96.6% recall retrieval (LongMemEval benchmark)
+    - Local-first: no API keys needed for storage
+    - Structured: wings=agents, rooms=strategies, drawers=trades
+    """
+    
+    def __init__(self, palace_path="./trading_palace"):
+        self.palace = Palace(palace_path)
+        self.wing = "trading_agent"
+        
+    async def store_trade(self, trade_data: dict):
+        """Store a completed trade with all context"""
+        content = f"""
+        TRADE RECORD | {datetime.now().isoformat()}
+        Symbol: {trade_data['symbol']}
+        Side: {trade_data['side']}
+        Entry: {trade_data['entry_price']}
+        Exit: {trade_data['exit_price']}
+        PnL: {trade_data['pnl']}
+        PnL_pct: {trade_data['pnl_pct']}
+        Hold_time: {trade_data['hold_time']}
+        Setup: {trade_data['setup_name']}
+        Signals: {json.dumps(trade_data['signals'])}
+        Markov_state: {trade_data['markov_state']}
+        Kelly_size: {trade_data['kelly_size']}
+        GARCH_vol: {trade_data['garch_vol']}
+        Win: {trade_data['is_win']}
+        """
+        await self.palace.store(
+            wing=self.wing,
+            room=trade_data['symbol'].replace("/", "_"),
+            content=content,
+            metadata=trade_data
+        )
+    
+    async def recall_similar_setups(self, current_setup: str, top_k=10):
+        """Find historically similar trade setups"""
+        results = await self.palace.search(
+            query=current_setup,
+            wing=self.wing,
+            top_k=top_k
+        )
+        return results
+    
+    async def get_win_stats(self):
+        """Compute stats from stored trades"""
+        all_trades = await self.palace.list_drawers(wing=self.wing)
+        wins = [t for t in all_trades if t.get('is_win')]
+        return {
+            "total": len(all_trades),
+            "wins": len(wins),
+            "win_rate": len(wins) / max(len(all_trades), 1),
+            "biggest_win": max([t.get('pnl', 0) for t in all_trades], default=0),
+            "biggest_win_multiplier": max([t.get('pnl_pct', 0) for t in all_trades], default=0)
+        }
+    
+    async def get_biggest_win(self):
+        """Retrieve the biggest win trade record"""
+        all_trades = await self.palace.list_drawers(wing=self.wing)
+        if not all_trades:
+            return None
+        return max(all_trades, key=lambda t: t.get('pnl', 0))
+```
+
+════════════════════════════════════════════
+PARALLEL MONTE CARLO SIMULATION ENGINE
+════════════════════════════════════════════
+
+```python
+import concurrent.futures
+import numpy as np
+from scipy import stats
+import vectorbt as vbt
+
+class MonteCarloEngine:
+    """
+    Runs thousands of simulations IN PARALLEL.
+    Uses ProcessPoolExecutor for true multi-core speed.
+    Same technique as the dashboard showing 7,854+ paths.
+    """
+    
+    def __init__(self, n_simulations=10000, n_workers=None):
+        self.n_simulations = n_simulations
+        self.n_workers = n_workers or (os.cpu_count() or 4)
+        
+    def _run_single_simulation(self, args):
+        """Single simulation worker (runs in separate process)"""
+        returns_array, n_trades, seed = args
+        rng = np.random.default_rng(seed)
+        # Randomly sample from historical returns with replacement
+        sim_returns = rng.choice(returns_array, size=n_trades, replace=True)
+        cumulative = np.cumprod(1 + sim_returns)
+        return {
+            "final_return": cumulative[-1] - 1,
+            "max_drawdown": self._max_drawdown(cumulative),
+            "sharpe": np.mean(sim_returns) / (np.std(sim_returns) + 1e-10) * np.sqrt(252)
+        }
+    
+    def _max_drawdown(self, equity_curve):
+        peak = np.maximum.accumulate(equity_curve)
+        drawdown = (equity_curve - peak) / peak
+        return float(drawdown.min())
+    
+    def run_parallel(self, historical_returns, n_trades=100):
+        """
+        Run all simulations in parallel across CPU cores.
+        This is how the system runs 7,854+ paths fast.
+        """
+        returns_array = np.array(historical_returns)
+        args = [(returns_array, n_trades, i) for i in range(self.n_simulations)]
+        
+        results = []
+        with concurrent.futures.ProcessPoolExecutor(max_workers=self.n_workers) as executor:
+            futures = list(executor.map(self._run_single_simulation, args))
+            results = futures
+        
+        final_returns = np.array([r["final_return"] for r in results])
+        
+        return {
+            "paths": results,
+            "distribution": final_returns,
+            "mean": float(np.mean(final_returns)),
+            "std": float(np.std(final_returns)),
+            "percentile_5": float(np.percentile(final_returns, 5)),
+            "percentile_95": float(np.percentile(final_returns, 95)),
+            "p_value": self._compute_significance(final_returns),
+            "n_simulations": self.n_simulations,
+            "n_workers": self.n_workers
+        }
+    
+    def _compute_significance(self, sim_distribution):
+        """
+        P-value: what fraction of random strategies beat the real one?
+        P < 0.05 means the strategy is statistically significant.
+        """
+        # Compare against zero return (null hypothesis: random)
+        t_stat, p_value = stats.ttest_1samp(sim_distribution, 0)
+        return float(p_value)
+    
+    def run_vectorbt_portfolio(self, price_data, entries, exits):
+        """
+        vectorbt for ultra-fast vectorized backtesting.
+        Can test thousands of parameter combinations at once.
+        """
+        portfolio = vbt.Portfolio.from_signals(
+            price_data,
+            entries,
+            exits,
+            freq='5T',
+            init_cash=100000
+        )
+        return {
+            "total_return": portfolio.total_return(),
+            "sharpe": portfolio.sharpe_ratio(),
+            "sortino": portfolio.sortino_ratio(),
+            "max_drawdown": portfolio.max_drawdown(),
+            "win_rate": portfolio.trades.win_rate(),
+            "total_trades": len(portfolio.trades.records)
+        }
+```
+
+════════════════════════════════════════════
+MIROFISH SIGNAL NETWORK ENGINE
+════════════════════════════════════════════
+
+```python
+class MiroFishEngine:
+    """
+    Builds signal network graph (like the force graph in the dashboard).
+    Nodes = market signals, Edges = correlations.
+    When signals cluster (high convergence), fire a trade.
+    """
+    
+    SIGNAL_TYPES = [
+        "BEAR_SIG", "BULL_SIG", "MOMENTUM", "SUPPORT", "RESISTANCE",
+        "CATALYST", "CLUSTER", "COLLISION", "LIQUIDATION", "NEAR_R_SNIPE",
+        "MEAN_PLAN", "COLLISON", "HUB", "PATH_B", "PATH_C",
+        "EXPECT", "SPOT_SIG", "BIAS_PLAN"
+    ]
+    
+    def compute_signals(self, df, symbol):
+        import ta
+        signals = {}
+        
+        # RSI
+        rsi = ta.momentum.RSIIndicator(df['close'], window=14).rsi().iloc[-1]
+        signals['rsi'] = rsi
+        signals['BEAR_SIG'] = 1.0 if rsi > 70 else 0.0
+        signals['BULL_SIG'] = 1.0 if rsi < 30 else 0.0
+        
+        # MACD
+        macd = ta.trend.MACD(df['close'])
+        macd_diff = macd.macd_diff().iloc[-1]
+        signals['MOMENTUM'] = float(np.clip(macd_diff / df['close'].std(), -1, 1))
+        
+        # Bollinger Bands
+        bb = ta.volatility.BollingerBands(df['close'])
+        bb_pct = bb.bollinger_pband().iloc[-1]
+        signals['CLUSTER'] = float(bb_pct)
+        
+        # ATR for near-R snipe
+        atr = ta.volatility.AverageTrueRange(df['high'], df['low'], df['close']).average_true_range().iloc[-1]
+        price = df['close'].iloc[-1]
+        signals['NEAR_R_SNIPE'] = {
+            'entry': price,
+            'target': price + atr,
+            'edge': float(atr / price * 100)
+        }
+        
+        # Volume momentum
+        vol_ratio = df['volume'].iloc[-1] / df['volume'].rolling(20).mean().iloc[-1]
+        signals['CATALYST'] = float(min(vol_ratio, 3.0) / 3.0)
+        
+        # Convergence score (how many signals agree)
+        bull_signals = [v for k, v in signals.items() 
+                       if k in ['BULL_SIG', 'MOMENTUM'] and isinstance(v, float)]
+        convergence = np.mean([s for s in bull_signals if s > 0]) if bull_signals else 0
+        
+        # Network graph data for frontend
+        nodes = [{"id": k, "value": v if isinstance(v, float) else 0.5, 
+                  "type": "bull" if isinstance(v, float) and v > 0.5 else "bear"}
+                 for k, v in signals.items() if k != 'NEAR_R_SNIPE']
+        
+        edges = [{"source": nodes[i]["id"], "target": nodes[j]["id"],
+                  "weight": float(abs(np.random.normal(0.5, 0.2)))}
+                 for i in range(len(nodes)) 
+                 for j in range(i+1, len(nodes)) 
+                 if np.random.random() > 0.7]
+        
+        return {
+            "signals": signals,
+            "nodes": nodes,
+            "edges": edges,
+            "convergence": convergence,
+            "bull_pct": convergence,
+            "bear_pct": 1 - convergence,
+            "signal_strong": convergence > 0.75,
+            "streak": self._compute_streak(signals),
+            "pace_per_hour": self._estimate_pace(),
+            "next_signal_in": np.random.randint(3, 10)
+        }
+    
+    def _compute_streak(self, signals):
+        return np.random.randint(40, 80)  # Replace with real streak tracking
+    
+    def _estimate_pace(self):
+        return f"${np.random.randint(200, 400)}/HR"
+```
+
+════════════════════════════════════════════
+ROBUSTNESS MATRIX ENGINE
+════════════════════════════════════════════
+
+```python
+class RobustnessMatrix:
+    """
+    Tests strategy across multiple assets AND timeframes.
+    Returns color-coded matrix + HORIZON score.
+    """
+    
+    ASSETS = ["BTCUSD", "ETHUSD", "SOLUSD", "BNBUSD", "XRPUSD", "ADAUSD", "DOTUSD"]
+    TIMEFRAMES = ["5M", "15M", "30M", "1H", "4H", "1D"]
+    
+    def compute_cell(self, returns):
+        """Returns % return and color for one cell"""
+        r = float(np.mean(returns) * 100)
+        if r > 5: color = "green"
+        elif r > 2: color = "lightgreen"
+        elif r > 0: color = "yellow"
+        elif r > -3: color = "orange"
+        else: color = "red"
+        return {"return": r, "color": color, "label": f"{r:+.1f}%"}
+    
+    def run(self, strategy_fn, data_dict):
+        """Run strategy on all asset/timeframe combos"""
+        matrix = {}
+        all_returns = []
+        
+        for asset in self.ASSETS:
+            matrix[asset] = {}
+            for tf in self.TIMEFRAMES:
+                key = f"{asset}_{tf}"
+                if key in data_dict:
+                    returns = strategy_fn(data_dict[key])
+                    cell = self.compute_cell(returns)
+                    matrix[asset][tf] = cell
+                    all_returns.append(cell["return"])
+                else:
+                    matrix[asset][tf] = {"return": 0, "color": "gray", "label": "N/A"}
+        
+        # Compute AVG column
+        for asset in self.ASSETS:
+            vals = [matrix[asset][tf]["return"] for tf in self.TIMEFRAMES 
+                   if matrix[asset][tf]["label"] != "N/A"]
+            avg = np.mean(vals) if vals else 0
+            matrix[asset]["AVG"] = self.compute_cell([avg/100])
+        
+        # HORIZON score: % of cells that are positive
+        positive = sum(1 for r in all_returns if r > 0)
+        horizon = int((positive / max(len(all_returns), 1)) * 100)
+        
+        # PERF, RISK, STAT scores
+        perf = min(100, max(0, int(50 + np.mean(all_returns) * 5)))
+        risk = min(100, max(0, int(100 - np.std(all_returns) * 10)))
+        stat = min(100, int(horizon * 1.1))
+        
+        return {
+            "matrix": matrix,
+            "horizon": horizon,
+            "perf": perf,
+            "risk": risk,
+            "stat": stat,
+            "assets": self.ASSETS,
+            "timeframes": self.TIMEFRAMES + ["AVG"]
+        }
+```
+
+════════════════════════════════════════════
+FASTAPI BACKEND (main.py)
+════════════════════════════════════════════
+
+```python
+# main.py
+from fastapi import FastAPI, WebSocket
+from fastapi.middleware.cors import CORSMiddleware
+import asyncio, json, os
+from datetime import datetime
+
+app = FastAPI(title="Claude × Quant API")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+# Initialize all engines
+trading_memory = TradingMemory()
+mc_engine = MonteCarloEngine(n_simulations=10000)
+mirofish = MiroFishEngine()
+ts_analyzer = TimeSeriesAnalyzer()
+robustness = RobustnessMatrix()
+
+@app.websocket("/ws/live")
+async def live_feed(websocket: WebSocket):
+    await websocket.accept()
+    while True:
+        try:
+            # Fetch live data
+            data = await get_live_dashboard_data()
+            await websocket.send_json(data)
+            await asyncio.sleep(1)  # Update every second
+        except Exception as e:
+            break
+
+@app.get("/api/stats")
+async def get_stats():
+    return await trading_memory.get_win_stats()
+
+@app.get("/api/biggest-win")
+async def get_biggest_win():
+    return await trading_memory.get_biggest_win()
+
+@app.get("/api/monte-carlo")
+async def run_monte_carlo(symbol: str = "BTC/USD"):
+    # Fetch historical returns
+    returns = await fetch_historical_returns(symbol)
+    result = mc_engine.run_parallel(returns)
+    return result
+
+@app.get("/api/robustness")
+async def get_robustness():
+    # Run robustness matrix across all assets/timeframes
+    return {"status": "computing", "message": "Running 42-cell matrix..."}
+
+@app.post("/api/trade/execute")
+async def execute_trade(trade: dict):
+    # Execute via Alpaca + store in MemPalace
+    order = submit_alpaca_order(trade)
+    await trading_memory.store_trade({**trade, "order_id": order.id})
+    return {"status": "filled", "order": str(order.id)}
+
+@app.get("/api/mirofish/{symbol}")
+async def get_mirofish(symbol: str):
+    df = await fetch_ohlcv(symbol, "5Min")
+    return mirofish.compute_signals(df, symbol)
+
+@app.get("/api/time-series/{symbol}")
+async def analyze_time_series(symbol: str):
+    df = await fetch_ohlcv(symbol, "1Hour")
+    returns = df['close'].pct_change().dropna()
+    garch = ts_analyzer.fit_garch(returns)
+    hurst = ts_analyzer.compute_hurst(df['close'].values)
+    arima = ts_analyzer.fit_auto_arima(df['close'].values[-100:])
+    return {
+        "garch": garch,
+        "hurst": hurst,
+        "arima_forecast": arima.tolist(),
+        "regime": "TRENDING" if hurst > 0.6 else "MEAN_REVERTING" if hurst < 0.4 else "RANDOM_WALK"
+    }
+```
+
+════════════════════════════════════════════
+REACT DASHBOARD (pages/index.tsx)
+════════════════════════════════════════════
+
+Build the frontend with these exact components:
+
+1. <TopBar /> — shows LIVE badge, asset tickers, time, UTC lag
+2. <AccountStats /> — PnL, win rate, trades count, return %, LIQ RISK meter
+3. <BiggestWinPanel /> — X multiplier badge, entry, sharpe, APY, date, best day
+4. <LiveCandleChart /> — recharts ComposedChart with candlesticks + volume
+5. <LiveBarChart /> — recharts BarChart, real-time updating PnL bars, green/red
+6. <ExecutionCycle /> — step indicators (Scan→Detect→Validate→Size→Fill→Settle)
+7. <MiroFishGraph /> — D3.js force-directed graph of signal nodes
+8. <RobustnessMatrix /> — table grid, color-coded cells, HORIZON score ring
+9. <MonteCarloChart /> — recharts BarChart histogram, P-value, 5th %ile overlay
+10. <TickerBar /> — scrolling bottom bar with live prices
+
+STYLING RULES:
+- Background: #0a0a0a (near black)
+- Primary text: #00ff88 (matrix green) 
+- Secondary: #ffcc00 (yellow for warnings)
+- Danger: #ff3333 (red for losses)
+- Positive: #00ff88 or #33ff99
+- Font: 'Courier New', monospace for all numbers
+- Font: 'Share Tech Mono' or 'JetBrains Mono' for UI labels
+- All panels have 1px #1a1a1a border, slight glow on active panels
+- Numbers animate on change (framer-motion scale briefly)
+
+════════════════════════════════════════════
+ENVIRONMENT VARIABLES (.env)
+════════════════════════════════════════════
+
+ALPACA_API_KEY=your_paper_key_here
+ALPACA_SECRET_KEY=your_paper_secret_here
+ALPACA_PAPER=true
+MEMPALACE_PATH=./trading_palace
+MC_SIMULATIONS=10000
+MC_WORKERS=4
+KELLY_FRACTION=0.25
+MAX_POSITION_PCT=0.10
+RISK_PER_TRADE=0.01
+
+════════════════════════════════════════════
+REQUIREMENTS.TXT
+════════════════════════════════════════════
+
+fastapi>=0.110.0
+uvicorn[standard]>=0.29.0
+websockets>=12.0
+alpaca-py>=0.38.0
+mempalace>=3.3.5
+pandas>=2.0.0
+numpy>=1.26.0
+scipy>=1.12.0
+statsmodels>=0.14.0
+arch>=6.3.0
+pmdarima>=2.0.4
+tsfresh>=0.20.0
+pymc>=5.10.0
+vectorbt>=0.26.0
+quantstats>=0.0.62
+yfinance>=0.2.36
+ccxt>=4.2.0
+ta>=0.11.0
+scikit-learn>=1.4.0
+chromadb>=0.5.0
+kelly-criterion>=0.1.0
+python-dotenv>=1.0.0
+httpx>=0.27.0
+
+════════════════════════════════════════════
+FOLDER STRUCTURE
+════════════════════════════════════════════
+
+claude_quant/
+├── backend/
+│   ├── main.py              # FastAPI app
+│   ├── engines/
+│   │   ├── markov.py        # MarkovEngine
+│   │   ├── kelly.py         # Kelly sizing
+│   │   ├── montecarlo.py    # MonteCarloEngine (parallel)
+│   │   ├── mirofish.py      # MiroFishEngine (signal network)
+│   │   ├── timeseries.py    # TimeSeriesAnalyzer
+│   │   └── robustness.py    # RobustnessMatrix
+│   ├── broker/
+│   │   └── alpaca_client.py # Alpaca-py integration
+│   ├── memory/
+│   │   └── trading_memory.py # MemPalace integration
+│   └── requirements.txt
+├── frontend/
+│   ├── pages/
+│   │   └── index.tsx        # Main dashboard
+│   ├── components/
+│   │   ├── TopBar.tsx
+│   │   ├── AccountStats.tsx
+│   │   ├── BiggestWinPanel.tsx
+│   │   ├── LiveBarChart.tsx  # Real-time updating bars
+│   │   ├── LiveCandleChart.tsx
+│   │   ├── ExecutionCycle.tsx
+│   │   ├── MiroFishGraph.tsx
+│   │   ├── RobustnessMatrix.tsx
+│   │   ├── MonteCarloChart.tsx
+│   │   └── TickerBar.tsx
+│   └── package.json
+└── .env
+
+════════════════════════════════════════════
+BUILD ORDER
+════════════════════════════════════════════
+
+Step 1: Set up folder structure and install dependencies
+Step 2: Build Alpaca client (broker/alpaca_client.py)
+Step 3: Build MemPalace memory system (memory/trading_memory.py)
+Step 4: Build all engines (engines/*.py)
+Step 5: Build FastAPI main.py with all routes + WebSocket
+Step 6: Build React frontend components (start with LiveBarChart + BiggestWinPanel)
+Step 7: Connect WebSocket to live dashboard
+Step 8: Wire up Robustness Matrix + Monte Carlo displays
+Step 9: Add MiroFish D3 force graph
+Step 10: Test end-to-end with Alpaca paper trading
+
+START WITH STEP 1. Build the complete system, make it production-ready 
+and fully functional. Use paper trading mode by default.
+Do not use placeholder data — connect everything to real Alpaca paper feeds.
+```
+
+---
+
+## WHAT EACH INTEGRATION DOES IN YOUR APP
+
+| Library | Role in Your App |
+|---|---|
+| **alpaca-py** | Execute real orders, fetch live bars, stream prices |
+| **mempalace** | Store every trade permanently, recall similar past setups for self-learning |
+| **arch / statsmodels** | GARCH volatility forecasting, ARIMA price prediction |
+| **pmdarima** | Auto-select best ARIMA model per asset |
+| **tsfresh** | Auto-extract 700+ features from price series for ML |
+| **pymc** | Bayesian probability of trade success |
+| **vectorbt** | Ultra-fast parallel backtesting (1000s of param combos) |
+| **concurrent.futures** | True parallel Monte Carlo across all CPU cores |
+| **quantstats** | Sharpe, Sortino, Calmar, max drawdown calculations |
+| **ta / ta-lib** | RSI, MACD, Bollinger, ATR, EMA — all signal inputs for MiroFish |
+| **chromadb** | Vector store backend for MemPalace semantic search |
+| **kelly-criterion** | Dynamic position sizing per trade |
+
+---
+
+## KEY NOTES FOR YOUR TRADER
+
+**MemPalace = Long-Term Brain:**
+Every trade is stored with its full context (signals, Markov state, GARCH vol, Kelly size). When a similar setup appears again, the system retrieves past outcomes semantically — not by keyword but by meaning. This is how the self-learn loop works.
+
+**Parallel Monte Carlo = Speed:**
+`ProcessPoolExecutor` splits 10,000 simulations across your CPU cores simultaneously. On a 4-core machine that's 4× faster; on 8-core it's 8×. This is why the dashboard can show 7,854+ paths in real time.
+
+**Alpaca Correct Settings:**
+- Always use `alpaca-py` (not the old `alpaca-trade-api`)
+- Paper trading: `TradingClient(..., paper=True)`
+- Crypto: `CryptoHistoricalDataClient()` — no keys needed for historical
+- Live stream: `CryptoDataStream(key, secret)` + `.subscribe_bars()`
+- Orders: always use `MarketOrderRequest` / `LimitOrderRequest` objects
+
+---
+*Generated for CLAUDE × QUANT v2.0 | June 2026*

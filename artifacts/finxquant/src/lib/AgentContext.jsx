@@ -67,6 +67,8 @@ export function AgentProvider({ children }) {
   const [positions,      setPositions]      = useState([]);
   const [orders,         setOrders]         = useState([]);
   const [agentStartTime, setAgentStartTime] = useState(null);
+  const [memoryRecall,   setMemoryRecall]   = useState([]);
+
   const [tradeReturns,   setTradeReturns]   = useState(() => {
     try { return JSON.parse(localStorage.getItem('fxq_trade_returns') || '[]'); } catch { return []; }
   });
@@ -149,6 +151,7 @@ export function AgentProvider({ children }) {
       agentStartTime, setAgentStartTime,
       tradeReturns, pushTradeReturn,
       tradeHistory, setTradeHistory, pushTradeRecord,
+      memoryRecall, setMemoryRecall,
       strategyId, setStrategyId,
       strategy,
       watchlist, setWatchlist,

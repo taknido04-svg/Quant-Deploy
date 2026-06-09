@@ -9,6 +9,7 @@ import {
   submitOrder, waitForFill, closePosition,
   checkKeysServer, isCryptoSymbol, sleep,
 } from '@/lib/alpacaApi';
+import { storeTrade, recallSimilar } from '@/lib/TradingMemory';
 
 const STATUS_LABELS = {
   idle: 'IDLE', starting: 'STARTING...', running: 'LIVE TRADING', stopping: 'STOPPING...', error: 'ERROR',
@@ -174,6 +175,7 @@ export default function AgentControlPanel() {
   const ordersRef    = useRef(null);
   const tradeHist    = useRef([]);
   const consecLoss   = useRef(0);
+  const lastScanRef  = useRef(null);
 
   // Check server key status on mount
   useEffect(() => {
@@ -324,6 +326,7 @@ export default function AgentControlPanel() {
         type:  validSignals[0].pctChange > 0 ? 'BULL' : 'BEAR',
         price: validSignals[0].lastClose,
       };
+      lastScanRef.current = best;
 
       pushLog(
         `Signal: ${best.type} ${best.symbol.replace('/USD', '')} · Δ${best.pctChange.toFixed(2)}% · Strength ${(best.strength * 100).toFixed(0)}% · Regime: ${best.regime ?? 'UNKNOWN'}`,
@@ -433,6 +436,20 @@ export default function AgentControlPanel() {
       best.dotScore  = DOT;
       best.dotGrade  = dotGrade;
       best.kellyPct  = kellyFull;
+
+      // ── MEMORY RECALL — find similar past setups ──────────────────────────
+      const recallResults = recallSimilar(best, { side: best.side, symbol: best.symbol });
+      agent.setMemoryRecall(recallResults);
+      if (recallResults.length > 0 && recallResults[0].sim >= 0.70) {
+        const top = recallResults[0];
+        const pct = Math.round(top.sim * 100);
+        pushLog(
+          `MemPalace: ${pct}% match → ${top.rec.symbol?.replace('/USD','')} ${top.rec.side?.toUpperCase()} ${top.rec.isWin ? 'WIN' : 'LOSS'} ${top.rec.pnl >= 0 ? '+' : ''}$${top.rec.pnl?.toFixed(2)} · H=${top.rec.hurst?.toFixed(2) ?? '?'}`,
+          top.rec.isWin ? 'ok' : 'warn',
+        );
+      } else {
+        pushLog('MemPalace: no high-similarity past setup (building history)', 'info');
+      }
 
       pushLog(
         `Kelly ${kellyMode} ${(kellyFull * 100).toFixed(1)}% → frac ${(frac * 100).toFixed(2)}% · $${dollars.toFixed(0)} · Qty ${qty}`,
@@ -546,12 +563,14 @@ export default function AgentControlPanel() {
             if (!isWin) consecLoss.current++; else consecLoss.current = 0;
             agent.setSessionPnl(p => +(p + pnl).toFixed(2));
             agent.pushTradeReturn(pnlPct);
-            agent.pushTradeRecord({
+            const tradeRec = {
               symbol: best.symbol, side: best.side, tf: '5M',
               entryPx: fillPrice, exitPx: currentPrice, qty,
               pnl, pnlPct, holdMs, isWin, ts: Date.now(),
               regime: best.regime, dotScore: best.dotScore,
-            });
+            };
+            agent.pushTradeRecord(tradeRec);
+            storeTrade(tradeRec, lastScanRef.current ?? best);
             computeStats();
             agent.pushSignal({
               ...best,
@@ -594,13 +613,15 @@ export default function AgentControlPanel() {
         if (exitPnl < 0) consecLoss.current++; else consecLoss.current = 0;
         agent.setSessionPnl(p => +(p + exitPnl).toFixed(2));
         agent.pushTradeReturn(exitPnlPct);
-        agent.pushTradeRecord({
+        const exitRec = {
           symbol: best.symbol, side: best.side, tf: '5M',
           entryPx: fillPrice, exitPx: null, qty,
           pnl: exitPnl, pnlPct: exitPnlPct, holdMs,
           isWin: exitPnl > 0, ts: Date.now(),
           regime: best.regime, dotScore: best.dotScore,
-        });
+        };
+        agent.pushTradeRecord(exitRec);
+        storeTrade(exitRec, lastScanRef.current ?? best);
         computeStats();
         if (brokerOk) { try { await closePosition(best.symbol); } catch {} }
       }

@@ -10,6 +10,7 @@ import ExecutionCycle from '@/components/dashboard/ExecutionCycle';
 import ForceGraphPanel from '@/components/dashboard/ForceGraphPanel';
 import RobustnessMatrix from '@/components/dashboard/RobustnessMatrix';
 import MonteCarloPanel from '@/components/dashboard/MonteCarloPanel';
+import MemoryPanel from '@/components/dashboard/MemoryPanel';
 import TickerBar from '@/components/dashboard/TickerBar';
 
 export default function Dashboard() {
@@ -50,7 +51,10 @@ export default function Dashboard() {
           <MonteCarloPanel />
         </div>
 
-        {/* SECTION 7: Live scrolling ticker — BTC ETH SOL XRP DOGE */}
+        {/* SECTION 7: MemPalace self-learn memory */}
+        <MemoryPanel />
+
+        {/* SECTION 8: Live scrolling ticker — BTC ETH SOL XRP DOGE */}
         <TickerBar />
       </div>
     </AgentProvider>

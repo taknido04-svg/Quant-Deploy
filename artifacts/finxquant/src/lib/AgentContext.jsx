@@ -1,4 +1,6 @@
-import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
+
+const TRADE_HISTORY_KEY = 'fxq_trade_history';
 
 export const PHASES = ['Scan', 'Detect', 'Validate', 'Size', 'Fill', 'Settle'];
 
@@ -65,8 +67,12 @@ export function AgentProvider({ children }) {
   const [positions,      setPositions]      = useState([]);
   const [orders,         setOrders]         = useState([]);
   const [agentStartTime, setAgentStartTime] = useState(null);
-  const [tradeReturns,   setTradeReturns]   = useState([]);
-  const [tradeHistory,   setTradeHistory]   = useState([]);
+  const [tradeReturns,   setTradeReturns]   = useState(() => {
+    try { return JSON.parse(localStorage.getItem('fxq_trade_returns') || '[]'); } catch { return []; }
+  });
+  const [tradeHistory,   setTradeHistory]   = useState(() => {
+    try { return JSON.parse(localStorage.getItem(TRADE_HISTORY_KEY) || '[]'); } catch { return []; }
+  });
 
   // Strategy + watchlist — load from localStorage
   const savedConfig = loadStrategyConfig();
@@ -109,11 +115,19 @@ export function AgentProvider({ children }) {
   }, []);
 
   const pushTradeReturn = useCallback((returnPct) => {
-    setTradeReturns(prev => [...prev.slice(-500), returnPct]);
+    setTradeReturns(prev => {
+      const next = [...prev.slice(-500), returnPct];
+      try { localStorage.setItem('fxq_trade_returns', JSON.stringify(next)); } catch {}
+      return next;
+    });
   }, []);
 
   const pushTradeRecord = useCallback((record) => {
-    setTradeHistory(prev => [...prev.slice(-500), { ...record, ts: record.ts ?? Date.now() }]);
+    setTradeHistory(prev => {
+      const next = [...prev.slice(-500), { ...record, ts: record.ts ?? Date.now() }];
+      try { localStorage.setItem(TRADE_HISTORY_KEY, JSON.stringify(next)); } catch {}
+      return next;
+    });
   }, []);
 
   const strategy = STRATEGIES[strategyId] || STRATEGIES.CRYPTO;

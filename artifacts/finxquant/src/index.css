@@ -105,3 +105,15 @@
 .terminal-table th {
   padding: 2px 6px;
 }
+
+/* Ticker bar scroll */
+@keyframes ticker-scroll {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+.animate-ticker {
+  animation: ticker-scroll 40s linear infinite;
+}
+.animate-ticker:hover {
+  animation-play-state: paused;
+}

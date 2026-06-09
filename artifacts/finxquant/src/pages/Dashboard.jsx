@@ -1,6 +1,7 @@
 import React from 'react';
 import { AgentProvider } from '@/lib/AgentContext';
 import AgentHeader from '@/components/dashboard/AgentHeader';
+import AccountStats from '@/components/dashboard/AccountStats';
 import PnLBlock from '@/components/dashboard/PnLBlock';
 import BiggestWinPanel from '@/components/dashboard/BiggestWinPanel';
 import LivePnLChart from '@/components/dashboard/LivePnLChart';
@@ -9,6 +10,7 @@ import ExecutionCycle from '@/components/dashboard/ExecutionCycle';
 import ForceGraphPanel from '@/components/dashboard/ForceGraphPanel';
 import RobustnessMatrix from '@/components/dashboard/RobustnessMatrix';
 import MonteCarloPanel from '@/components/dashboard/MonteCarloPanel';
+import TickerBar from '@/components/dashboard/TickerBar';
 
 export default function Dashboard() {
   return (
@@ -16,6 +18,9 @@ export default function Dashboard() {
       <div className="h-full w-full flex flex-col bg-[hsl(220,15%,5%)] font-mono overflow-y-auto overflow-x-hidden">
         {/* SECTION 1: Agent identity + clock + live positions */}
         <AgentHeader />
+
+        {/* SECTION 1b: Account stats row — P&L, Win Rate, LIQ Risk, sparkline */}
+        <AccountStats />
 
         {/* SECTION 2: Portfolio equity + BTC chart + order book */}
         <PnLBlock />
@@ -44,6 +49,9 @@ export default function Dashboard() {
         <div className="shrink-0 border-t border-border/60" style={{ height: 160 }}>
           <MonteCarloPanel />
         </div>
+
+        {/* SECTION 7: Live scrolling ticker — BTC ETH SOL XRP DOGE */}
+        <TickerBar />
       </div>
     </AgentProvider>
   );

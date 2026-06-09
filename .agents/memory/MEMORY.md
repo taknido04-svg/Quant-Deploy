@@ -1,0 +1,1 @@
+- [FINxQUANT architecture](finxquant-arch.md) — React/Vite frontend + Express/TS API server proxying Alpaca; pnpm monorepo.

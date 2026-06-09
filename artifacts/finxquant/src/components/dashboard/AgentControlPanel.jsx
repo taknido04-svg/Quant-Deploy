@@ -103,24 +103,59 @@ async function scanSymbol(symbol) {
     sentiment:   { score: sentimentScore,  indicators: { News: 0.5,                        'Fear/Greed': sentimentScore,        'P/C Ratio': 0.5 } },
   };
 
+  // ── HURST EXPONENT — trend vs mean-reversion classifier ────────────────────
+  // H > 0.6 = trending, H < 0.4 = mean-reverting, ~0.5 = random walk
+  function computeHurst(series) {
+    if (series.length < 8) return 0.5;
+    const lags = [2, 4, 8, Math.min(16, Math.floor(series.length / 2))];
+    const tau  = lags.map(lag => {
+      const diffs = series.slice(lag).map((v, i) => v - series[i]);
+      const std   = Math.sqrt(diffs.reduce((s, d) => s + d * d, 0) / diffs.length) || 1e-10;
+      return std;
+    });
+    // Log-log regression slope ≈ Hurst exponent
+    const lx = lags.map(l => Math.log(l));
+    const ly = tau.map(t => Math.log(t));
+    const nx = lx.length;
+    const mx = lx.reduce((s, v) => s + v, 0) / nx;
+    const my = ly.reduce((s, v) => s + v, 0) / nx;
+    const num = lx.reduce((s, x, i) => s + (x - mx) * (ly[i] - my), 0);
+    const den = lx.reduce((s, x) => s + (x - mx) ** 2, 0) || 1;
+    return Math.min(1, Math.max(0, num / den));
+  }
+  const hurst = computeHurst(closes);
+  const hurstRegime = hurst > 0.6 ? 'TRENDING' : hurst < 0.4 ? 'MEAN_REVERTING' : 'RANDOM_WALK';
+
+  // ── GARCH-STYLE VOLATILITY FORECAST ─────────────────────────────────────────
+  // Simple EWMA variance (lambda=0.94, RiskMetrics model)
+  const returns = closes.slice(1).map((c, i) => (c - closes[i]) / closes[i]);
+  const lambda  = 0.94;
+  let garchVar  = returns.slice(0, 5).reduce((s, r) => s + r * r, 0) / 5;
+  for (let i = 5; i < returns.length; i++) {
+    garchVar = lambda * garchVar + (1 - lambda) * returns[i] ** 2;
+  }
+  const garchVol = Math.sqrt(garchVar);  // daily-equivalent vol
+
   // ── REGIME DETECTION ───────────────────────────────────────────────────────
   // Classify market using volatility (ATR%) + directional strength (|pctChange|)
   const highVol  = atrPct > 0.012;
-  const trending = Math.abs(pctChange) > 0.8;
+  const trending = Math.abs(pctChange) > 0.8 || hurst > 0.58;
   const regime =
     highVol && trending  ? 'HIGH_VOL_TRENDING'
     : highVol            ? 'HIGH_VOL_RANGING'
     : trending           ? 'LOW_VOL_TRENDING'
     :                      'LOW_VOL_RANGING';
 
-  // Size multiplier per regime (penalise uncertainty, reward clean trends)
-  const regimeMult =
+  // Size multiplier per regime — boosted if Hurst confirms trend
+  const hurstBoost = hurst > 0.65 ? 1.10 : hurst < 0.40 ? 0.85 : 1.0;
+  const regimeMult = (
     regime === 'LOW_VOL_TRENDING'  ? 1.10
     : regime === 'HIGH_VOL_TRENDING' ? 0.80
     : regime === 'LOW_VOL_RANGING'   ? 0.90
-    :                                  0.60;  // HIGH_VOL_RANGING — most dangerous
+    :                                  0.60
+  ) * hurstBoost;
 
-  return { symbol, pctChange, strength, lastClose, price: lastClose, scores, regime, regimeMult, atrPct };
+  return { symbol, pctChange, strength, lastClose, price: lastClose, scores, regime, regimeMult, atrPct, hurst, hurstRegime, garchVol };
 }
 
 export default function AgentControlPanel() {
